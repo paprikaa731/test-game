@@ -1,0 +1,907 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Hollowmere</title>
+<meta name="claude:search" content="A pixel-art horror mystery exploration game. Walk a foggy abandoned manor and its grounds at night with only a lantern, collect torn diary pages and keys, avoid a stalking shadow and uncover what happened to a drowned girl. Atmospheric lighting, sound and a short story ending. Top-down, like classic retro adventure games.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=VT323&display=swap">
+<style>
+/* Layout: one pixel stage with overlays (title, dialogue, ending), a slim HUD below, touch controls on phones. Single deep-night look, committed on purpose. */
+:root {
+  --bg: #070914;
+  --panel: #0f1330;
+  --panel2: #161b3f;
+  --line: #2a3163;
+  --ink: #dde5f5;
+  --muted: #8a95b8;
+  --amber: #ffb85c;
+  --teal: #8fe3d0;
+  --blood: #c2364f;
+  --font-display: 'Pixelify Sans', 'Courier New', monospace;
+  --font-body: 'VT323', 'Courier New', monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: radial-gradient(ellipse at 50% 0%, #141a3d 0%, var(--bg) 62%);
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 20px;
+  line-height: 1.25;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 14px 28px;
+}
+.wrap { max-width: 980px; margin: 0 auto; }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+h1 { font-family: var(--font-display); font-size: clamp(1.3rem, 4vw, 1.9rem); margin: 0; letter-spacing: 0.16em; text-transform: uppercase; color: #e8eefc; text-shadow: 0 0 14px rgba(255, 184, 92, 0.35); }
+.btn { font-family: var(--font-body); font-size: 1.05rem; color: var(--ink); background: var(--panel2); border: 2px solid var(--line); border-radius: 4px; padding: 6px 14px; min-height: 40px; cursor: pointer; letter-spacing: 0.04em; }
+.btn:hover { border-color: var(--muted); }
+.btn:focus-visible, canvas:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.btn.go { background: var(--amber); color: #1a1208; border-color: var(--amber); font-family: var(--font-display); font-weight: 700; font-size: 1.15rem; padding: 10px 28px; }
+.btn.go:hover { background: #ffc980; }
+.stage { position: relative; border: 3px solid #1f2655; border-radius: 6px; box-shadow: 0 0 0 1px #04050c, 0 0 44px rgba(80, 110, 255, 0.12), 0 18px 40px rgba(0, 0, 0, 0.5); overflow: hidden; background: #05060e; }
+canvas { display: block; width: 100%; height: auto; aspect-ratio: 5 / 3; image-rendering: crisp-edges; image-rendering: pixelated; }
+.crt { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0, rgba(0, 0, 0, 0.16) 1px, transparent 1px, transparent 3px); opacity: 0.35; }
+#prompt { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: rgba(8, 10, 24, 0.88); border: 2px solid #3a4580; padding: 2px 12px; font-size: 1.1rem; color: var(--amber); white-space: nowrap; pointer-events: none; }
+#prompt b { color: var(--ink); font-weight: 400; border: 1px solid var(--muted); padding: 0 6px; margin-right: 6px; }
+#whisper { position: absolute; top: 12px; left: 0; right: 0; text-align: center; font-size: 1.35rem; color: #b9c6ee; text-shadow: 0 0 8px #000, 0 0 14px rgba(120, 150, 255, 0.5); letter-spacing: 0.08em; opacity: 0; pointer-events: none; }
+#whisper.show { animation: whisper 4.2s ease-out forwards; }
+@keyframes whisper { 0% { opacity: 0; } 15% { opacity: 0.95; } 70% { opacity: 0.8; } 100% { opacity: 0; } }
+#toast { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); text-align: center; font-family: var(--font-display); font-size: clamp(1.2rem, 4.4vw, 2.4rem); color: #f1d9de; text-shadow: 0 0 16px var(--blood); pointer-events: none; padding: 0 16px; }
+#dlg { position: absolute; left: 8px; right: 8px; bottom: 8px; background: rgba(8, 10, 24, 0.95); border: 3px solid #3a4580; box-shadow: 0 0 0 2px #05060e; padding: 10px 14px 8px; font-size: clamp(1.05rem, 2.6vw, 1.45rem); line-height: 1.2; cursor: pointer; }
+#dlg .t { font-family: var(--font-display); font-size: 0.8em; color: var(--teal); letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 4px; }
+#dlg .x { min-height: 3.6em; white-space: pre-wrap; }
+#dlg .h { text-align: right; font-size: 0.8em; color: var(--muted); }
+#dlg.paper { background: #cdd3dd; color: #1b2132; border-color: #7b859b; box-shadow: 0 0 0 2px #05060e, inset 0 0 40px rgba(60, 70, 100, 0.25); }
+#dlg.paper .t { color: #54607e; }
+#dlg.paper .h { color: #54607e; }
+.overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 20px; background: radial-gradient(ellipse at 50% 45%, rgba(5, 6, 16, 0.45), rgba(5, 6, 16, 0.94)); }
+.overlay h2 { font-family: var(--font-display); font-weight: 700; font-size: clamp(2rem, 9vw, 4.6rem); letter-spacing: 0.2em; margin: 0; padding-left: 0.2em; color: #eaf0ff; text-shadow: 0 0 22px rgba(255, 184, 92, 0.55), 0 4px 0 #1a1530; }
+.overlay .sub { color: var(--teal); letter-spacing: 0.3em; text-transform: uppercase; font-size: clamp(0.9rem, 2.4vw, 1.25rem); margin: 0; }
+.overlay .how { color: var(--muted); font-size: clamp(0.95rem, 2.2vw, 1.15rem); max-width: 46ch; margin: 0; }
+.overlay .how kbd { color: var(--ink); border: 1px solid var(--line); padding: 0 6px; font-family: inherit; }
+.hud { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
+.cell { background: var(--panel); border: 2px solid var(--line); border-radius: 4px; padding: 6px 10px; min-width: 0; }
+.cell .k { color: var(--muted); font-size: 0.85rem; letter-spacing: 0.12em; text-transform: uppercase; }
+.cell .v { display: flex; gap: 4px; align-items: center; min-height: 22px; flex-wrap: wrap; }
+.pip { width: 14px; height: 18px; background: #151a38; border: 2px solid #2a3163; display: inline-block; }
+.pip.on { background: #d9dfe9; border-color: #8e99b4; box-shadow: 0 0 8px rgba(200, 215, 255, 0.5); }
+.item { padding: 0 8px; border: 2px solid #2a3163; color: #4a5384; font-size: 0.95rem; }
+.item.on { color: #1a1208; background: var(--amber); border-color: var(--amber); }
+.item.on.cold { background: #a8c4e6; border-color: #a8c4e6; }
+.meter { width: 100%; height: 14px; background: #0a0d20; border: 2px solid #2a3163; }
+.meter i { display: block; height: 100%; width: 100%; background: var(--amber); transform-origin: left; }
+#obj { margin: 10px 0 0; color: var(--ink); min-height: 1.3em; }
+#obj::before { content: '> '; color: var(--amber); }
+.touch { display: none; justify-content: space-between; align-items: flex-end; gap: 16px; margin-top: 12px; user-select: none; -webkit-user-select: none; touch-action: none; }
+.pad { display: grid; grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(3, 56px); gap: 4px; }
+.pad button, .acts button { background: rgba(22, 27, 63, 0.9); border: 2px solid var(--line); color: var(--ink); border-radius: 6px; font-family: var(--font-display); font-size: 1.1rem; touch-action: none; }
+.pad button:active, .acts button:active { background: #2a3163; }
+.acts { display: grid; gap: 10px; }
+.acts button { width: 92px; height: 56px; }
+.help { color: var(--muted); font-size: 1rem; margin: 10px 0 0; }
+@media (hover: none) and (pointer: coarse) { .touch { display: flex; } .help { display: none; } }
+@media (prefers-reduced-motion: reduce) { #whisper.show { animation-duration: 0.01s; opacity: 0.9; } }
+</style>
+
+<main class="wrap">
+  <header class="bar">
+    <h1>Hollowmere</h1>
+    <button class="btn" id="snd" type="button" aria-pressed="true">Sound: on</button>
+  </header>
+
+  <div class="stage" id="stage">
+    <canvas id="cv" tabindex="0" aria-label="Hollowmere game view. Move with arrow keys or WASD, press E to examine, Space to flare your lantern."></canvas>
+    <div class="crt"></div>
+    <div id="whisper" aria-live="polite"></div>
+    <div id="toast" hidden></div>
+    <div id="prompt" hidden></div>
+    <div id="dlg" hidden role="dialog" aria-live="polite"><div class="t"></div><div class="x"></div><div class="h">E to continue</div></div>
+
+    <div class="overlay" id="title">
+      <p class="sub">A lantern mystery</p>
+      <h2>Hollowmere</h2>
+      <p class="how">A letter called you to a manor beside a still black lake. Keep your lantern lit, read what is left behind, and do not let the dark get close.</p>
+      <p class="how"><kbd>WASD</kbd> or arrows move &nbsp; <kbd>E</kbd> examine &nbsp; <kbd>Space</kbd> flare the lantern</p>
+      <button class="btn go" id="begin" type="button">Enter the grounds</button>
+      <p class="how">Headphones recommended.</p>
+    </div>
+
+    <div class="overlay" id="end" hidden>
+      <p class="sub" id="end-sub">The gate is open</p>
+      <h2 style="font-size:clamp(1.6rem,7vw,3.4rem)" id="end-h">You left</h2>
+      <p class="how" id="end-t"></p>
+      <p class="how" id="end-s"></p>
+      <button class="btn go" id="again" type="button">Walk in again</button>
+    </div>
+  </div>
+
+  <div class="hud" aria-label="Status">
+    <div class="cell"><div class="k">Torn pages</div><div class="v" id="h-pages"></div></div>
+    <div class="cell"><div class="k">Carrying</div><div class="v"><span class="item" id="h-brass">Brass key</span><span class="item" id="h-iron">Iron key</span><span class="item" id="h-locket">Locket</span></div></div>
+    <div class="cell"><div class="k">Lantern flare</div><div class="v"><div class="meter" id="h-flare-w"><i id="h-flare"></i></div></div></div>
+  </div>
+  <p id="obj"></p>
+
+  <div class="touch" aria-label="Touch controls">
+    <div class="pad">
+      <span></span><button type="button" data-k="up" aria-label="Up">&#9650;</button><span></span>
+      <button type="button" data-k="left" aria-label="Left">&#9664;</button><span></span><button type="button" data-k="right" aria-label="Right">&#9654;</button>
+      <span></span><button type="button" data-k="down" aria-label="Down">&#9660;</button><span></span>
+    </div>
+    <div class="acts">
+      <button type="button" data-k="act">Use</button>
+      <button type="button" data-k="flare">Flare</button>
+    </div>
+  </div>
+  <p class="help"><b>Tip:</b> the shade crawls slower inside your light, and a flare drives it away. Pages are lore; the keys and the locket finish the story.</p>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var VW = 320, VH = 192, TS = 16, MW = 40, MH = 28;
+  function $(id) { return document.getElementById(id); }
+  var cv = $('cv'), ctx = cv.getContext('2d');
+  cv.width = VW; cv.height = VH; ctx.imageSmoothingEnabled = false;
+  var dk = document.createElement('canvas'); dk.width = VW; dk.height = VH;
+  var dx = dk.getContext('2d');
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function R(g, x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); }
+  function mk(fn) { var c = document.createElement('canvas'); c.width = TS; c.height = TS; var g = c.getContext('2d'); fn(g); return c; }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+  /* ================= tile art (drawn once, pixel by pixel) ================= */
+  var ATL = {};
+  function variants(n, fn, seed) { var a = []; for (var i = 0; i < n; i++) { (function (i) { a.push(mk(function (g) { fn(g, mulberry(seed + i * 17), i); })); })(i); } return a; }
+  function under(g, k, i) { g.drawImage(ATL[k][i || 0], 0, 0); }
+  var i0;
+
+  ATL.grass = variants(4, function (g, r, v) {
+    R(g, 0, 0, 16, 16, '#1f3d36'); var i, x, y;
+    for (i = 0; i < 5; i++) R(g, (r() * 14) | 0, (r() * 15) | 0, 2, 1, '#193129');
+    for (i = 0; i < 5; i++) R(g, (r() * 14) | 0, (r() * 15) | 0, 2, 1, '#2a5244');
+    for (i = 0; i < 5; i++) { x = (r() * 14) | 0; y = ((r() * 12) | 0) + 2; R(g, x, y, 1, 2, '#3a6e55'); R(g, x + 1, y + 1, 1, 1, '#2f5c49'); }
+    if (v === 3) { R(g, 3 + ((r() * 9) | 0), 3 + ((r() * 9) | 0), 1, 1, '#cfdcf0'); R(g, 3 + ((r() * 9) | 0), 3 + ((r() * 9) | 0), 1, 1, '#a77bd0'); }
+  }, 100);
+  ATL.path = variants(3, function (g, r) {
+    R(g, 0, 0, 16, 16, '#463a38'); var i;
+    for (i = 0; i < 7; i++) R(g, (r() * 14) | 0, (r() * 15) | 0, 2, 1, '#3a302f');
+    for (i = 0; i < 6; i++) R(g, (r() * 14) | 0, (r() * 15) | 0, 2, 1, '#55463f');
+    for (i = 0; i < 2; i++) R(g, (r() * 13) | 0, (r() * 14) | 0, 2, 2, '#6a5a52');
+  }, 200);
+  ATL.wood = variants(3, function (g, r, v) {
+    R(g, 0, 0, 16, 16, '#58392f'); var k, i;
+    for (k = 0; k < 4; k++) { var y = k * 4; R(g, 0, y + 3, 16, 1, '#3a231e'); R(g, 0, y, 16, 1, '#6a4638'); R(g, ((k * 5 + v * 7) % 14) + 1, y, 1, 3, '#3a231e'); }
+    for (i = 0; i < 6; i++) R(g, (r() * 14) | 0, (r() * 15) | 0, 2, 1, '#4a2f27');
+  }, 300);
+  ATL.stone = variants(3, function (g, r, v) {
+    R(g, 0, 0, 16, 16, '#35384d'); R(g, 0, 7, 16, 1, '#262839'); R(g, 0, 15, 16, 1, '#262839');
+    R(g, 4 + v * 3, 0, 1, 7, '#262839'); R(g, 11 - v * 2, 8, 1, 7, '#262839');
+    R(g, 1, 1, 5, 1, '#474c68'); R(g, 6 + v, 9, 5, 1, '#474c68');
+    if (v === 2) { R(g, 6, 3, 3, 1, '#222435'); R(g, 8, 4, 2, 1, '#222435'); }
+  }, 400);
+  function wallBase(g, r, v) {
+    R(g, 0, 0, 16, 16, '#2e2644'); var row, i;
+    for (row = 0; row < 4; row++) {
+      var y = row * 4, o = (row % 2) * 4 + v * 2;
+      R(g, 0, y + 3, 16, 1, '#1b1630'); R(g, o % 8, y, 1, 3, '#1b1630'); R(g, (o + 8) % 16, y, 1, 3, '#1b1630');
+      R(g, (o % 8) + 1, y, 5, 1, '#43385c'); R(g, ((o + 8) % 16) + 1, y, 5, 1, '#43385c');
+    }
+    for (i = 0; i < 5; i++) R(g, (r() * 14) | 0, (r() * 15) | 0, 2, 1, r() < 0.5 ? '#251e3a' : '#382e52');
+  }
+  ATL.wall = variants(2, function (g, r, v) { wallBase(g, r, v); }, 500);
+  ATL.window = variants(1, function (g) {
+    g.drawImage(ATL.wall[0], 0, 0);
+    R(g, 3, 2, 10, 11, '#120d1e'); R(g, 4, 3, 8, 9, '#4c6c9a'); R(g, 4, 3, 8, 2, '#7ea3d6');
+    R(g, 7, 3, 2, 9, '#120d1e'); R(g, 4, 7, 8, 1, '#120d1e'); R(g, 5, 4, 1, 1, '#bcd6f5'); R(g, 2, 13, 12, 1, '#3a2f52');
+  }, 510);
+  ATL.shed = variants(1, function (g, r) {
+    R(g, 0, 0, 16, 16, '#3d2f28'); var x;
+    for (x = 0; x < 16; x += 4) { R(g, x, 0, 1, 16, '#271c18'); R(g, x + 1, 0, 1, 16, '#54413a'); }
+    R(g, 2, 3, 1, 1, '#8a8f9a'); R(g, 10, 11, 1, 1, '#8a8f9a'); R(g, 6, 7, 2, 1, '#2d221d');
+  }, 520);
+  ATL.tree = variants(2, function (g, r, v) {
+    under(g, 'grass', 0); R(g, 7, 11, 2, 5, '#2a1a17');
+    function tri(cx, top, h, hb, col) { for (var i = 0; i < h; i++) { var w = Math.round((i + 1) / h * hb); R(g, cx - w, top + i, w * 2, 1, col); } }
+    tri(8, v ? 1 : 0, 7, 5, '#0f2f2a'); tri(8, v ? 4 : 3, 7, 6, '#15403a'); tri(8, v ? 7 : 6, 8, 7, '#1b5047');
+    R(g, 5, 9, 1, 1, '#2d7a62'); R(g, 3, 12, 1, 1, '#2d7a62'); R(g, 7, 5, 1, 1, '#2d7a62'); R(g, 10, 13, 2, 1, '#0b2420');
+  }, 530);
+  ATL.water = [0, 1].map(function (f) {
+    return mk(function (g) {
+      R(g, 0, 0, 16, 16, '#17335a'); var r = mulberry(700), i;
+      for (i = 0; i < 6; i++) { var x = (r() * 12) | 0, y = (r() * 15) | 0; R(g, (x + f * 2) % 14, y, 3, 1, '#25507f'); }
+      for (i = 0; i < 3; i++) { var sx = (r() * 14) | 0, sy = (r() * 15) | 0; if ((i + f) % 2) R(g, sx, sy, 1, 1, '#8ab8ec'); }
+    });
+  });
+  ATL.fence = variants(1, function (g) {
+    under(g, 'grass', 1); R(g, 0, 6, 16, 1, '#2c2c3e'); R(g, 0, 11, 16, 1, '#2c2c3e');
+    [1, 5, 9, 13].forEach(function (x) { R(g, x, 3, 2, 13, '#2a2a3b'); R(g, x, 2, 2, 1, '#4a4a62'); R(g, x, 1, 1, 1, '#4a4a62'); R(g, x, 3, 1, 12, '#3a3a50'); });
+  }, 540);
+  ATL.gate = variants(1, function (g) {
+    under(g, 'path', 0); [1, 4, 7, 10, 13].forEach(function (x) { R(g, x, 2, 1, 14, '#303045'); R(g, x, 1, 1, 1, '#555570'); });
+    R(g, 0, 5, 16, 1, '#303045'); R(g, 0, 12, 16, 1, '#303045');
+    R(g, 0, 8, 16, 1, '#8b8da0'); for (var x = 0; x < 16; x += 3) R(g, x, 9, 1, 1, '#6c6e82');
+    R(g, 6, 7, 4, 4, '#a8864a'); R(g, 7, 8, 2, 2, '#5a4526');
+  }, 550);
+  ATL.shelf = variants(1, function (g, r) {
+    under(g, 'wood', 0); R(g, 0, 0, 16, 16, '#241613'); var pal = ['#7a2f3a', '#2f4a6e', '#3d6a4a', '#a07a35', '#5a3a6e', '#8a8f9a'];
+    [1, 6, 11].forEach(function (by) { var x = 1; while (x < 14) { var w = 2 + ((r() * 2) | 0), h = 3 + ((r() * 2) | 0); R(g, x, by + 4 - h, w, h, pal[(r() * 6) | 0]); x += w; } R(g, 0, by + 4, 16, 1, '#6a4a3a'); });
+    R(g, 0, 0, 16, 1, '#4a3328'); R(g, 0, 15, 16, 1, '#1a0f0d');
+  }, 560);
+  ATL.table = variants(1, function (g) {
+    under(g, 'wood', 1); R(g, 1, 13, 14, 3, 'rgba(0,0,0,0.4)'); R(g, 0, 2, 16, 11, '#6e4c3d'); R(g, 1, 3, 14, 1, '#8a6350'); R(g, 0, 12, 16, 1, '#432a22');
+    R(g, 3, 6, 5, 1, '#5e3f33'); R(g, 9, 9, 4, 1, '#5e3f33');
+  }, 570);
+  ATL.pillow = variants(1, function (g) {
+    under(g, 'wood', 2); R(g, 0, 1, 16, 15, '#3a2a28'); R(g, 1, 2, 14, 13, '#aab4c6'); R(g, 3, 4, 10, 6, '#cfd8e6'); R(g, 3, 4, 10, 1, '#e6edf8'); R(g, 3, 10, 10, 1, '#8c97ad');
+  }, 580);
+  ATL.blanket = variants(1, function (g) {
+    under(g, 'wood', 2); R(g, 0, 0, 16, 15, '#3a2a28'); R(g, 1, 0, 14, 14, '#4a5f86'); R(g, 1, 3, 14, 1, '#394a6b'); R(g, 1, 8, 14, 1, '#394a6b'); R(g, 4, 5, 3, 1, '#5d74a0'); R(g, 0, 15, 16, 1, '#1a0f0d');
+  }, 590);
+  ATL.rug = variants(1, function (g) {
+    R(g, 0, 0, 16, 16, '#4e1a29'); for (var i = 0; i < 16; i++) { R(g, i, (i + 4) % 16, 1, 1, '#7a2f41'); R(g, i, (19 - i) % 16, 1, 1, '#7a2f41'); }
+    R(g, 7, 7, 2, 2, '#a05662');
+  }, 600);
+  ATL.door = variants(1, function (g) {
+    R(g, 0, 0, 16, 16, '#241613'); R(g, 0, 0, 2, 16, '#4a3328'); R(g, 14, 0, 2, 16, '#4a3328'); R(g, 2, 6, 12, 4, '#3a231e'); R(g, 2, 7, 12, 1, '#5a3d33');
+  }, 610);
+  ATL.ldoor = variants(1, function (g) {
+    under(g, 'wall', 0); R(g, 2, 0, 12, 16, '#6b4a36'); R(g, 2, 0, 12, 1, '#8a644a'); R(g, 7, 0, 1, 16, '#3c281c'); R(g, 11, 0, 1, 16, '#3c281c'); R(g, 3, 4, 10, 1, '#3c281c'); R(g, 3, 11, 10, 1, '#3c281c');
+    R(g, 9, 7, 3, 4, '#c9a24a'); R(g, 10, 8, 1, 1, '#3a2a10'); R(g, 2, 3, 2, 2, '#2a2a34'); R(g, 2, 12, 2, 2, '#2a2a34');
+  }, 620);
+  ATL.cdoor = variants(1, function (g) {
+    under(g, 'wall', 1); R(g, 2, 0, 12, 16, '#3a3d4f'); R(g, 2, 3, 12, 2, '#555a70'); R(g, 2, 11, 12, 2, '#555a70'); R(g, 3, 4, 1, 1, '#8a90ab'); R(g, 12, 4, 1, 1, '#8a90ab'); R(g, 3, 12, 1, 1, '#8a90ab'); R(g, 12, 12, 1, 1, '#8a90ab');
+    R(g, 7, 7, 3, 3, '#6a708a'); R(g, 8, 8, 1, 1, '#2a2d3d');
+  }, 630);
+  ATL.jetty = variants(1, function (g) {
+    g.drawImage(ATL.water[0], 0, 0); R(g, 0, 2, 16, 4, '#5b4234'); R(g, 0, 7, 16, 4, '#6a4c3b'); R(g, 0, 12, 16, 3, '#5b4234');
+    R(g, 0, 5, 16, 1, '#2f2018'); R(g, 0, 10, 16, 1, '#2f2018'); R(g, 3, 3, 1, 1, '#8a6a55'); R(g, 11, 8, 1, 1, '#8a6a55');
+  }, 640);
+  ATL.grave = variants(3, function (g, r, v) {
+    under(g, 'grass', 2); R(g, 3, 13, 11, 2, 'rgba(0,0,0,0.35)');
+    if (v === 0) { R(g, 5, 3, 6, 1, '#6d7284'); R(g, 4, 4, 8, 10, '#6d7284'); R(g, 4, 4, 1, 10, '#8a8fa3'); R(g, 11, 4, 1, 10, '#4a4e60'); R(g, 6, 6, 4, 1, '#4a4e60'); R(g, 6, 8, 4, 1, '#4a4e60'); R(g, 4, 11, 8, 3, '#3e6b4f'); }
+    else if (v === 1) { R(g, 7, 2, 2, 12, '#6d7284'); R(g, 4, 5, 8, 2, '#6d7284'); R(g, 7, 2, 1, 12, '#8a8fa3'); R(g, 6, 11, 5, 3, '#3e6b4f'); }
+    else { R(g, 3, 6, 10, 8, '#6d7284'); R(g, 4, 5, 8, 1, '#6d7284'); R(g, 5, 4, 6, 1, '#6d7284'); R(g, 3, 6, 1, 8, '#8a8fa3'); R(g, 12, 6, 1, 8, '#4a4e60'); R(g, 5, 8, 6, 1, '#4a4e60'); R(g, 3, 12, 10, 2, '#3e6b4f'); }
+  }, 650);
+
+  /* ================= map ================= */
+  var map = [], objs = [], decor = [], lights = [];
+  var SOLID = { '#': 1, 'W': 1, 'T': 1, 'F': 1, 'G': 1, '~': 1, 'b': 1, 'k': 1, 'B': 1, 'P': 1, 'x': 1, 'H': 1, 'L': 1, 'C': 1 };
+  function set(x, y, c) { if (x >= 0 && y >= 0 && x < MW && y < MH) map[y][x] = c; }
+  function rect(x0, y0, x1, y1, c) { for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) set(x, y, c); }
+  function box(x0, y0, x1, y1, wall, floor) { rect(x0, y0, x1, y1, wall); rect(x0 + 1, y0 + 1, x1 - 1, y1 - 1, floor); }
+
+  function buildMap() {
+    var x, y; map = [];
+    for (y = 0; y < MH; y++) { var row = []; for (x = 0; x < MW; x++) row.push('.'); map.push(row); }
+    rect(0, 0, 39, 1, 'T'); rect(0, 26, 39, 27, 'T'); rect(0, 0, 1, 27, 'T'); rect(38, 0, 39, 27, 'T');
+    rect(2, 25, 37, 25, 'F'); set(19, 25, 'G'); set(20, 25, 'G');
+    rect(19, 15, 20, 24, ','); rect(8, 17, 18, 17, ','); rect(21, 16, 34, 16, ','); rect(34, 10, 34, 15, ',');
+    box(8, 3, 31, 14, '#', '=');
+    rect(16, 4, 16, 13, '#'); rect(24, 4, 24, 13, '#'); rect(25, 9, 30, 9, '#');
+    set(16, 9, 'L'); set(24, 6, 'd'); set(27, 9, 'd'); set(19, 14, 'd'); set(20, 14, 'd');
+    box(2, 4, 8, 13, '#', 's'); set(8, 8, 'C');
+    rect(18, 6, 22, 11, 'r');
+    [12, 18, 28].forEach(function (wx) { set(wx, 3, 'W'); }); set(12, 14, 'W'); set(28, 14, 'W'); set(31, 6, 'W'); set(31, 12, 'W');
+    rect(9, 4, 11, 4, 'b'); rect(13, 4, 15, 4, 'b'); rect(9, 10, 9, 12, 'b'); rect(12, 7, 14, 7, 'k');
+    set(23, 4, 'k'); set(17, 5, 'k');
+    rect(25, 4, 30, 4, 'k'); rect(27, 6, 28, 6, 'k'); rect(30, 5, 30, 7, 'k');
+    set(29, 11, 'P'); set(30, 11, 'P'); set(29, 12, 'B'); set(30, 12, 'B'); set(28, 11, 'k');
+    box(32, 4, 37, 9, 'H', '='); set(34, 9, 'd'); set(33, 5, 'k'); set(36, 5, 'k');
+    rect(5, 5, 5, 5, 'k');
+    [[4, 18, 0], [6, 18, 1], [8, 18, 2], [10, 18, 0], [3, 21, 1], [5, 21, 2], [9, 21, 0], [11, 21, 1], [7, 20, 0], [4, 23, 2], [10, 23, 0]].forEach(function (g) { set(g[0], g[1], 'x'); });
+    rect(28, 19, 37, 22, '~'); rect(29, 18, 36, 23, '~'); rect(23, 20, 31, 20, 'j');
+    // random trees on free grass
+    var rs = mulberry(4242), res = [], n = 0, guard = 0;
+    for (y = 0; y < MH; y++) { res.push([]); for (x = 0; x < MW; x++) res[y].push(false); }
+    function resv(x0, y0, x1, y1) { for (var yy = y0; yy <= y1; yy++) for (var xx = x0; xx <= x1; xx++) if (res[yy] && res[yy][xx] !== undefined) res[yy][xx] = true; }
+    resv(7, 2, 32, 15); resv(1, 3, 9, 14); resv(31, 3, 38, 11); resv(3, 16, 13, 24); resv(26, 17, 37, 24); resv(17, 15, 22, 25); resv(20, 15, 35, 17); resv(33, 9, 35, 16); resv(7, 16, 19, 18);
+    while (n < 62 && guard++ < 4000) {
+      var tx = 2 + ((rs() * 36) | 0), ty = 2 + ((rs() * 23) | 0);
+      if (map[ty][tx] === '.' && !res[ty][tx]) { map[ty][tx] = 'T'; n++; }
+    }
+  }
+
+  var PAGES = [
+    ['Oct 3.', 'The lake has never been so still. Isla wades in at dusk and sings to it. She says the water sings back. I laughed at her. I think about that laugh every night.'],
+    ['Oct 19.', 'Isla did not come home from the shore. The village searched until sunrise. They found her shoes on the jetty, side by side, the laces tied in neat bows.', 'Who ties their laces before they drown?'],
+    ['Nov 2.', 'Marta will not cook after dark. She leaves a plate by the cellar door each night, and by morning it is clean.', 'We keep no animals. I have stopped asking who eats.'],
+    ['Nov 20.', 'I lit the old lantern in her room and said her name seven times, the way the fisherwives teach. Something answered from the lake.', 'It had her voice. It had all of her voice. It was only missing the girl.'],
+    ['Dec 1.', 'The Shade hates light and wants only to put it out. Keep the lantern burning and it stays a shape at the edge of things.', 'If the flame shrinks, it takes a step. If the flame dies, it takes you.'],
+    ['Dec 9. The last page.', 'Her locket is in the cellar with the others. If you are reading this, whoever you are, carry it to her stone in the south garden. Do not offer it to the lake.', 'The lake keeps whatever it is given. I have already given it everything else.']
+  ];
+
+  var S, p, sh, camX, camY, flareT, flareCD, amb, lanR, hbT, stepT, noteT, whisperTimer;
+  var dlg = { active: false, lines: [], i: 0, chars: 0, title: '', paper: false, after: null, shown: -1 };
+  var keys = {};
+
+  function newGame() {
+    buildMap();
+    objs = [
+      { id: 'p1', type: 'page', n: 0, x: 14, y: 21, name: 'Read page' },
+      { id: 'p2', type: 'page', n: 1, x: 22, y: 12, name: 'Read page' },
+      { id: 'p3', type: 'page', n: 2, x: 26, y: 8, name: 'Read page' },
+      { id: 'p4', type: 'page', n: 3, x: 26, y: 12, name: 'Read page' },
+      { id: 'p5', type: 'page', n: 4, x: 35, y: 7, name: 'Read page' },
+      { id: 'p6', type: 'page', n: 5, x: 10, y: 12, name: 'Read page' },
+      { id: 'brass', type: 'brass', x: 29, y: 8, name: 'Take key' },
+      { id: 'iron', type: 'iron', x: 13, y: 7, name: 'Take key' },
+      { id: 'locket', type: 'locket', x: 5, y: 5, name: 'Take locket' },
+      { id: 'L', type: 'door', x: 16, y: 9, name: 'Try the door' },
+      { id: 'C', type: 'door', x: 8, y: 8, name: 'Try the door' },
+      { id: 'g1', type: 'gate', x: 19, y: 25, name: 'Examine' },
+      { id: 'g2', type: 'gate', x: 20, y: 25, name: 'Examine' },
+      { id: 'grave', type: 'grave', x: 7, y: 20, name: 'Examine' },
+      { id: 'portrait', type: 'prop', x: 21, y: 3, name: 'Examine', text: ['A family portrait. A tall man, a pale woman, and a small girl holding a lantern.', 'Someone has scratched the girl out. The paint around the scratches is still wet.'] },
+      { id: 'clock', type: 'prop', x: 23, y: 4, name: 'Examine', text: ['The clock stopped at 3:07.', 'The pendulum is still swinging.'] },
+      { id: 'plate', type: 'prop', x: 25, y: 7, name: 'Examine', text: ['A plate set on the floor by the door.', 'It has been licked clean.'] },
+      { id: 'stove', type: 'prop', x: 30, y: 6, name: 'Examine', text: ['A cold iron stove. It smells of lake water.'] },
+      { id: 'bed', type: 'prop', x: 29, y: 12, name: 'Examine', text: ['The sheets are damp. There is a small dent in the pillow, and a trail of lake water leading to the window.'] },
+      { id: 'mbox', type: 'music', x: 26, y: 10, name: 'Wind it' },
+      { id: 'shelves', type: 'prop', x: 10, y: 4, name: 'Examine', text: ['Books about tides, drowned villages, and how to call something up from deep water.', 'Most of them have been torn open from the inside.'] },
+      { id: 'crate', type: 'prop', x: 33, y: 5, name: 'Examine', text: ['Crates of oil tins. Every one has been drained.'] },
+      { id: 'brazier', type: 'prop', x: 4, y: 9, name: 'Examine', text: ['A cold blue flame burns in the bowl without any fuel.', 'It leans toward you as you pass.'] },
+      { id: 'shoes1', type: 'prop', x: 5, y: 12, name: 'Examine', text: ['Rows of small shoes, each pair set neatly side by side. Every lace is tied in a bow.', 'Some of the shoes are older than the manor.'] },
+      { id: 'shoes2', type: 'prop', x: 31, y: 20, name: 'Examine', text: ['A pair of small shoes at the end of the jetty. The laces are tied in bows.', 'They are completely dry.'] },
+      { id: 'lake', type: 'prop', x: 27, y: 19, name: 'Look', text: ['The lake is black and perfectly still.', 'Your reflection moves half a second after you do.'] },
+      { id: 'stones', type: 'prop', x: 8, y: 19, name: 'Examine', text: ['WREN. The first name has been scraped from the stone.', 'The grass in front of it is pressed flat, as if someone knelt here every night.'] }
+    ];
+    objs.forEach(function (o) { o.taken = false; });
+    decor = [
+      { t: 'candle', x: 10, y: 9 }, { t: 'candle', x: 17, y: 6 }, { t: 'candle', x: 26, y: 5 }, { t: 'candle', x: 28, y: 12 },
+      { t: 'lamp', x: 18, y: 24 }, { t: 'lamp', x: 21, y: 24 }, { t: 'brazier', x: 4, y: 9 }, { t: 'lantern', x: 35, y: 6 }
+    ];
+    lights = [];
+    decor.forEach(function (d) {
+      var cold = d.t === 'brazier';
+      lights.push({ x: d.x * TS + 8, y: d.y * TS + (d.t === 'lamp' ? 4 : 7), r: d.t === 'lamp' ? 40 : (cold ? 38 : 34), c: cold ? 'c' : 'w', s: d.t === 'lamp' ? 0.7 : 0.9, seed: d.x * 3 + d.y });
+    });
+    for (var y = 0; y < MH; y++) for (var x = 0; x < MW; x++) if (map[y][x] === 'W') {
+      var lx = x * TS + 8, ly = y * TS + 8;
+      if (y <= 3) ly += TS * 2; else if (y === 14) ly -= TS * 2; else if (x === 31) lx -= TS * 2;
+      lights.push({ x: lx, y: ly, r: 34, c: 'c', s: 0.55, seed: x + y, win: true });
+    }
+    S = { mode: 'title', t: 0, pages: 0, got: {}, brass: false, iron: false, locket: false, ending: 0, deaths: 0, shadeOn: false, intro: false, quiet: 0 };
+    p = { x: 20 * TS, y: 23 * TS + 8, dir: 'down', moving: false };
+    sh = { on: false, x: 0, y: 0, state: 'idle', cd: 28, life: 0, alpha: 0, face: 1 };
+    flareT = 0; flareCD = 0; amb = 0.8; lanR = 58; hbT = 0; stepT = 0; noteT = 0; whisperTimer = 0;
+    camX = 0; camY = 0;
+    hudSig = '';
+  }
+  var hudSig = '';
+
+  function solidAt(tx, ty) { if (tx < 0 || ty < 0 || tx >= MW || ty >= MH) return true; return SOLID[map[ty][tx]] === 1; }
+  function blocked(px, py) {
+    return solidAt(((px - 4) / TS) | 0, ((py - 3) / TS) | 0) || solidAt(((px + 3.99) / TS) | 0, ((py - 3) / TS) | 0) ||
+      solidAt(((px - 4) / TS) | 0, ((py + 2.99) / TS) | 0) || solidAt(((px + 3.99) / TS) | 0, ((py + 2.99) / TS) | 0);
+  }
+  function indoors(tx, ty) { return (tx >= 8 && tx <= 31 && ty >= 3 && ty <= 14) || (tx >= 2 && tx <= 8 && ty >= 4 && ty <= 13) || (tx >= 32 && tx <= 37 && ty >= 4 && ty <= 9); }
+
+  /* ================= sound ================= */
+  var A = {
+    c: null, on: true, m: null, nb: null, tens: null, windG: null,
+    init: function () {
+      if (this.c) { if (this.c.state === 'suspended') this.c.resume(); return; }
+      try {
+        var C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+        var c = this.c = new C(); this.m = c.createGain(); this.m.gain.value = this.on ? 0.8 : 0; this.m.connect(c.destination);
+        var n = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = n.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.nb = n;
+        var g = c.createGain(); g.gain.value = 0.05; g.connect(this.m);
+        var lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 180; lp.connect(g);
+        [51.9, 52.6, 77.8].forEach(function (f, k) { var o = c.createOscillator(); o.type = k === 2 ? 'triangle' : 'sawtooth'; o.frequency.value = f; o.connect(lp); o.start(); });
+        var lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 0.06; lg.gain.value = 0.025; lfo.connect(lg); lg.connect(g.gain); lfo.start();
+        var ws = c.createBufferSource(); ws.buffer = n; ws.loop = true;
+        var bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 420; bp.Q.value = 0.7;
+        this.windG = c.createGain(); this.windG.gain.value = 0.05; ws.connect(bp); bp.connect(this.windG); this.windG.connect(this.m); ws.start();
+        var l2 = c.createOscillator(), lg2 = c.createGain(); l2.frequency.value = 0.09; lg2.gain.value = 300; l2.connect(lg2); lg2.connect(bp.frequency); l2.start();
+        this.tens = c.createGain(); this.tens.gain.value = 0; this.tens.connect(this.m);
+        var self = this; [98, 103.5, 196.7].forEach(function (f) { var o = c.createOscillator(); o.type = 'sine'; o.frequency.value = f; o.connect(self.tens); o.start(); });
+      } catch (e) { this.c = null; }
+    },
+    setOn: function (v) { this.on = v; if (this.m) this.m.gain.setTargetAtTime(v ? 0.8 : 0, this.c.currentTime, 0.05); },
+    tone: function (f, d, type, v, slide, when) {
+      if (!this.c || !this.on) return;
+      var c = this.c, t = c.currentTime + (when || 0), o = c.createOscillator(), g = c.createGain();
+      o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, f * slide), t + d);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v || 0.1, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      o.connect(g); g.connect(this.m); o.start(t); o.stop(t + d + 0.05);
+    },
+    hiss: function (d, v, f, q, when) {
+      if (!this.c || !this.on) return;
+      var c = this.c, t = c.currentTime + (when || 0), s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain();
+      s.buffer = this.nb; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q || 1;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+      s.connect(b); b.connect(g); g.connect(this.m); s.start(t, Math.random()); s.stop(t + d + 0.05);
+    },
+    step: function (ind) { this.hiss(0.06, ind ? 0.06 : 0.04, ind ? 900 : 520, 1.2); },
+    page: function () { this.tone(659, 0.6, 'sine', 0.07); this.tone(988, 0.8, 'sine', 0.05, 0, 0.1); this.tone(784, 1.0, 'sine', 0.04, 0, 0.2); },
+    key: function () { this.tone(1200, 0.25, 'triangle', 0.07, 0.6); this.tone(1700, 0.3, 'triangle', 0.05, 0.6, 0.08); },
+    door: function () { this.hiss(0.5, 0.09, 300, 0.8); this.tone(110, 0.5, 'sawtooth', 0.05, 0.5); },
+    beat: function () { this.tone(58, 0.2, 'sine', 0.4, 0.6); this.tone(52, 0.22, 'sine', 0.3, 0.6, 0.2); },
+    flare: function () { this.hiss(0.6, 0.12, 1200, 0.5); this.tone(300, 0.6, 'sine', 0.06, 2); },
+    scare: function () { this.tone(180, 0.8, 'sawtooth', 0.07, 0.4); this.hiss(0.7, 0.1, 3000, 2); },
+    caught: function () { this.tone(70, 1.4, 'sawtooth', 0.2, 0.3); this.hiss(1.2, 0.25, 200, 0.4); },
+    music: function () {
+      var seq = [392, 466, 523, 466, 392, 349, 392, 0, 349, 392, 466, 392, 349, 311, 349], k;
+      for (k = 0; k < seq.length; k++) if (seq[k]) this.tone(seq[k] * (k > 9 ? 0.97 : 1), 0.5, 'triangle', 0.06, k > 11 ? 0.95 : 0, k * (0.3 + k * 0.012));
+    },
+    wind: function (ind) { if (this.windG) this.windG.gain.setTargetAtTime(ind ? 0.012 : 0.05, this.c.currentTime, 0.4); },
+    tension: function (v) { if (this.tens) this.tens.gain.setTargetAtTime(v * 0.05, this.c.currentTime, 0.1); }
+  };
+  $('snd').addEventListener('click', function () {
+    A.setOn(!A.on); this.textContent = 'Sound: ' + (A.on ? 'on' : 'off'); this.setAttribute('aria-pressed', A.on ? 'true' : 'false');
+  });
+
+  /* ================= dialogue ================= */
+  function renderDlg() {
+    var el = $('dlg'); el.hidden = !dlg.active; if (!dlg.active) return;
+    el.className = dlg.paper ? 'paper' : '';
+    el.querySelector('.t').textContent = dlg.title; el.querySelector('.t').hidden = !dlg.title;
+    var full = dlg.lines[dlg.i], n = Math.floor(dlg.chars);
+    el.querySelector('.x').textContent = full.slice(0, n);
+    el.querySelector('.h').textContent = n >= full.length ? (dlg.i >= dlg.lines.length - 1 ? 'E to close' : 'E to continue') : '';
+  }
+  function say(lines, opt) {
+    opt = opt || {}; dlg.active = true; dlg.lines = Array.isArray(lines) ? lines : [lines]; dlg.i = 0; dlg.chars = 0;
+    dlg.title = opt.title || ''; dlg.paper = !!opt.paper; dlg.after = opt.after || null; keys = {}; renderDlg();
+  }
+  function dlgAdvance() {
+    if (!dlg.active) return;
+    var full = dlg.lines[dlg.i];
+    if (dlg.chars < full.length) { dlg.chars = full.length; renderDlg(); return; }
+    dlg.i++;
+    if (dlg.i >= dlg.lines.length) { dlg.active = false; var a = dlg.after; dlg.after = null; renderDlg(); if (a) a(); }
+    else { dlg.chars = 0; renderDlg(); }
+  }
+  $('dlg').addEventListener('click', dlgAdvance);
+
+  function whisper(t) { var w = $('whisper'); w.textContent = t; w.classList.remove('show'); void w.offsetWidth; w.classList.add('show'); }
+  function toast(t, ms) { var e = $('toast'); e.textContent = t; e.hidden = false; setTimeout(function () { e.hidden = true; }, ms || 2200); }
+
+  /* ================= interaction ================= */
+  function nearest() {
+    var best = null, bd = 24, px = p.x, py = p.y - 4;
+    for (var i = 0; i < objs.length; i++) {
+      var o = objs[i]; if (o.taken) continue;
+      var d = Math.hypot((o.x + 0.5) * TS - px, (o.y + 0.5) * TS - py);
+      if (d < bd) { bd = d; best = o; }
+    }
+    return best;
+  }
+  function interact() {
+    if (dlg.active) { dlgAdvance(); return; }
+    if (S.mode !== 'play') return;
+    var o = nearest(); if (!o) return;
+    switch (o.type) {
+      case 'page':
+        o.taken = true; S.pages++; S.got[o.id] = true; A.page(); S.shadeOn = true;
+        say(PAGES[o.n], { title: 'Torn page ' + S.pages + ' of 6', paper: true });
+        break;
+      case 'brass':
+        o.taken = true; S.brass = true; A.key();
+        say(['You take a brass key from inside the cold stove.', 'The soot on it is still warm.']); break;
+      case 'iron':
+        o.taken = true; S.iron = true; A.key();
+        say(['An iron key, tucked in a hollowed-out book on the desk.', 'It is cold enough to hurt.']); break;
+      case 'locket':
+        o.taken = true; S.locket = true; A.key(); sh.cd = Math.min(sh.cd, 3); S.shadeOn = true;
+        say(['A silver locket, engraved I.W.', 'Inside is a tiny photograph of a girl laughing, and a curl of hair that will not dry.', 'Behind you, the cold blue flame bends toward your back.'], { after: function () { whisper('Take her home.'); A.scare(); } });
+        break;
+      case 'door':
+        if (o.id === 'L') {
+          if (S.brass) { map[9][16] = 'd'; o.taken = true; A.door(); say(['The brass key turns easily, as though the lock had been waiting.']); }
+          else say(['Locked. The keyhole is brass and green with age.']);
+        } else {
+          if (S.iron) { map[8][8] = 'd'; o.taken = true; A.door(); say(['The iron key fits. The door swings inward before you can push it.', 'Cold air breathes out of the dark.']); }
+          else say(['An iron door, locked. Cold air breathes from underneath it.']);
+        }
+        break;
+      case 'gate': say(['The gate is wrapped in a heavy chain.', 'It was not there when you came in.']); break;
+      case 'grave':
+        if (!S.locket) say(['ISLA WREN. She loved the water.', 'There is a small round hollow in the stone, shaped for something you do not have yet.']);
+        else if (S.ending === 0) endingScene();
+        else say(['The locket rests in the stone. The grass around it is bright and green.']);
+        break;
+      case 'music':
+        A.music();
+        say(['A music box with a tiny dancer. You turn the key.', 'The tune is almost familiar. It slows, and slows, and keeps playing long after the key has stopped.']); break;
+      default: say(o.text || ['Nothing.']);
+    }
+    hud();
+  }
+
+  function endingScene() {
+    S.ending = 1;
+    say(['You kneel and press the locket into the hollow of the stone. It fits perfectly.', 'The lake is very quiet. Something behind you breathes out, the way a person does after holding their breath for years.', 'The Shade stands at the edge of your light. For the first time, it does not come closer.', 'Then it is only a long shadow. Then it is the shape of a small girl holding a lantern. Then it is gone.', 'Far away, a chain slides off an iron gate and falls into the grass.'], {
+      after: function () {
+        for (var i = 0; i < objs.length; i++) if (objs[i].type === 'gate') objs[i].taken = true;
+        set(19, 25, ','); set(20, 25, ','); A.page(); toast('The gate is open', 2600); hud();
+      }
+    });
+  }
+
+  /* ================= shade ================= */
+  function spawnShade() {
+    var a = Math.random() * 6.283, d = 130 + Math.random() * 40;
+    sh.x = clamp(p.x + Math.cos(a) * d, 24, MW * TS - 24); sh.y = clamp(p.y + Math.sin(a) * d, 24, MH * TS - 24);
+    sh.on = true; sh.state = 'in'; sh.life = 0; sh.alpha = 0;
+    var w = ['Something is watching from the dark.', 'Do not look at the water.', 'Someone is humming.', 'It knows the lantern is yours.', 'Behind you.', 'The floor remembers your steps.'];
+    whisper(w[(Math.random() * w.length) | 0]); A.scare();
+  }
+  function caught() {
+    S.mode = 'caught'; S.ct = 0; S.deaths++; A.caught(); sh.state = 'out'; $('toast').textContent = 'It said your name.'; $('toast').hidden = false;
+  }
+  function updateShade(dt) {
+    if (!S.shadeOn || S.ending >= 1) { sh.alpha = Math.max(0, sh.alpha - dt * 2); if (sh.alpha <= 0) sh.on = false; return; }
+    if (!sh.on) { if (S.mode === 'play' && !dlg.active) { sh.cd -= dt; if (sh.cd <= 0) spawnShade(); } return; }
+    var dxp = p.x - sh.x, dyp = (p.y - 4) - sh.y, d = Math.hypot(dxp, dyp) || 1;
+    sh.face = dxp > 0 ? 1 : -1;
+    if (sh.state === 'in' || sh.state === 'stalk') {
+      sh.life += dt;
+      if (sh.state === 'in') { sh.alpha = Math.min(1, sh.alpha + dt * 0.8); if (sh.alpha >= 1) sh.state = 'stalk'; }
+      var sp = (22 + S.pages * 3) * (d < lanR * 0.95 ? 0.3 : 1);
+      sh.x += dxp / d * sp * dt; sh.y += dyp / d * sp * dt;
+      if (flareT > 0 && d < 100) { sh.state = 'banish'; A.hiss(0.6, 0.15, 2500, 1.5); }
+      else if (d < 8 && S.mode === 'play') caught();
+      if (sh.life > 38 && sh.state !== 'banish') sh.state = 'out';
+    } else {
+      sh.alpha -= dt * (sh.state === 'banish' ? 2.5 : 0.7);
+      if (sh.alpha <= 0) { sh.on = false; sh.alpha = 0; sh.cd = 16 + Math.random() * 14; }
+    }
+  }
+
+  /* ================= update ================= */
+  function dirKey() {
+    var dxm = 0, dym = 0;
+    if (keys.left) dxm -= 1; if (keys.right) dxm += 1; if (keys.up) dym -= 1; if (keys.down) dym += 1;
+    return [dxm, dym];
+  }
+  function update(dt) {
+    S.t += dt;
+    if (dlg.active) {
+      var full = dlg.lines[dlg.i]; if (dlg.chars < full.length) { dlg.chars = Math.min(full.length, dlg.chars + dt * 55); renderDlg(); }
+    }
+    if (S.mode === 'caught') {
+      S.ct += dt;
+      if (S.ct > 2.6) {
+        p.x = 20 * TS; p.y = 23 * TS + 8; p.dir = 'down'; sh.on = false; sh.alpha = 0; sh.cd = 24; S.mode = 'play'; $('toast').hidden = true; flareT = 0;
+      }
+      return;
+    }
+    if (S.mode !== 'play') return;
+    if (flareT > 0) flareT -= dt; if (flareCD > 0) flareCD -= dt;
+    var mv = !dlg.active ? dirKey() : [0, 0];
+    p.moving = !!(mv[0] || mv[1]);
+    if (p.moving) {
+      var sp = 58 * dt, len = Math.hypot(mv[0], mv[1]), mx = mv[0] / len * sp, my = mv[1] / len * sp;
+      if (Math.abs(mv[0]) >= Math.abs(mv[1]) && mv[0]) p.dir = mv[0] > 0 ? 'right' : 'left'; else if (mv[1]) p.dir = mv[1] > 0 ? 'down' : 'up';
+      if (!blocked(p.x + mx, p.y)) p.x += mx;
+      if (!blocked(p.x, p.y + my)) p.y += my;
+      stepT -= dt;
+      if (stepT <= 0) { A.step(indoors((p.x / TS) | 0, (p.y / TS) | 0)); stepT = 0.34; }
+    }
+    var ptx = (p.x / TS) | 0, pty = (p.y / TS) | 0, ind = indoors(ptx, pty);
+    var target = ind ? 0.9 : 0.8; amb += (target - amb) * Math.min(1, dt * 2);
+    if (A.c) { if (ind !== S.lastInd) { A.wind(ind); } } S.lastInd = ind;
+    if (!S.intro) { S.quiet += dt; if (S.quiet > 25) S.shadeOn = true; }
+    updateShade(dt);
+    var danger = 0;
+    if (sh.on) { var dd = Math.hypot(p.x - sh.x, p.y - 4 - sh.y); danger = clamp(1 - dd / 120, 0, 1) * sh.alpha; }
+    S.danger = danger;
+    hbT -= dt; if (danger > 0.05 && hbT <= 0) { A.beat(); hbT = 1.15 - danger * 0.75; }
+    A.tension(danger);
+    var jit = danger > 0.3 ? (Math.random() * 0.3 + 0.85) : 1;
+    var base = 58 + Math.sin(S.t * 13) * 1.5 + Math.sin(S.t * 7.3) * 1.2; if (reduce) base = 58;
+    var fl = flareT > 0 ? (1 - Math.pow(1 - clamp(flareT / 1.2, 0, 1), 2)) : 0;
+    lanR = base * jit + 60 * fl;
+    S.flareR = lanR;
+    camX = clamp(Math.round(p.x - VW / 2), 0, MW * TS - VW); camY = clamp(Math.round(p.y - VH / 2), 0, MH * TS - VH);
+    // reaching the open gate
+    if (S.ending === 1 && p.y > 25 * TS + 6) finish();
+    if (danger > 0.4 && !reduce) { camX += (Math.random() * 3 - 1) | 0; camY += (Math.random() * 3 - 1) | 0; }
+    hud();
+  }
+
+  function finish() {
+    S.ending = 2; S.mode = 'end';
+    var all = S.pages >= 6;
+    $('end-sub').textContent = all ? 'Every page found' : 'The gate is open';
+    $('end-h').textContent = 'You left';
+    $('end-t').textContent = all ? 'The lake is still behind you as you walk the road. You think of the shoes on the jetty and in the cellar, and how many pairs there were. You will come back one day, with more than a lantern.' : 'The lake is still behind you as you walk the road. You never learned who else was lost down there. Some pages are still scattered in the dark.';
+    $('end-s').textContent = 'Pages ' + S.pages + ' of 6 · Times caught ' + S.deaths;
+    $('end').hidden = false; A.page();
+  }
+
+  /* ================= drawing ================= */
+  function disc(g, cx, cy, r, style) { g.fillStyle = style; r = r | 0; for (var j = -r; j <= r; j++) { var w = Math.sqrt(r * r - j * j) | 0; g.fillRect(cx - w, cy + j, w * 2 + 1, 1); } }
+  function isWallCh(c) { return c === '#' || c === 'W' || c === 'H' || c === 'b' || c === 'L' || c === 'C'; }
+  function hv(x, y) { return ((x * 374761393 + y * 668265263) >>> 0); }
+
+  function drawTile(tx, ty, cx, cy) {
+    var ch = map[ty][tx], sx = tx * TS - cx, sy = ty * TS - cy, h = hv(tx, ty), a = null;
+    switch (ch) {
+      case '.': a = ATL.grass[h % 4]; break;
+      case ',': a = ATL.path[h % 3]; break;
+      case '=': a = ATL.wood[h % 3]; break;
+      case 's': a = ATL.stone[h % 3]; break;
+      case 'r': a = ATL.rug[0]; break;
+      case 'd': a = ATL.door[0]; break;
+      case 'j': a = ATL.jetty[0]; break;
+      case '~': a = ATL.water[Math.floor(S.t * 1.6) % 2]; break;
+      case '#': a = ATL.wall[h % 2]; break;
+      case 'W': a = ATL.window[0]; break;
+      case 'H': a = ATL.shed[0]; break;
+      case 'T': a = ATL.tree[h % 2]; break;
+      case 'F': a = ATL.fence[0]; break;
+      case 'G': a = ATL.gate[0]; break;
+      case 'b': a = ATL.shelf[0]; break;
+      case 'k': a = ATL.table[0]; break;
+      case 'P': a = ATL.pillow[0]; break;
+      case 'B': a = ATL.blanket[0]; break;
+      case 'L': a = ATL.ldoor[0]; break;
+      case 'C': a = ATL.cdoor[0]; break;
+      case 'x': a = ATL.grave[h % 3]; break;
+    }
+    if (a) ctx.drawImage(a, sx, sy);
+    if ((ch === '=' || ch === 's' || ch === 'r' || ch === 'd') && ty > 0 && isWallCh(map[ty - 1][tx])) { ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.fillRect(sx, sy, TS, 3); }
+  }
+
+  function sprPage(sx, sy, t) {
+    var b = Math.round(Math.sin(t * 3 + sx) * 1.2);
+    ctx.fillStyle = 'rgba(200,215,255,0.12)'; ctx.fillRect(sx + 2, sy + 12, 12, 2);
+    ctx.fillStyle = '#d9dfe9'; ctx.fillRect(sx + 4, sy + 3 + b, 8, 10);
+    ctx.fillStyle = '#6e7890'; ctx.fillRect(sx + 5, sy + 6 + b, 6, 1); ctx.fillRect(sx + 5, sy + 8 + b, 5, 1); ctx.fillRect(sx + 5, sy + 10 + b, 6, 1);
+    ctx.fillStyle = '#9aa4ba'; ctx.fillRect(sx + 10, sy + 3 + b, 2, 2);
+    if (((t * 2) | 0) % 2) { ctx.fillStyle = '#fff'; ctx.fillRect(sx + 12, sy + 2 + b, 1, 1); ctx.fillRect(sx + 3, sy + 11 + b, 1, 1); }
+  }
+  function sprKey(sx, sy, col, t) {
+    var b = Math.round(Math.sin(t * 3 + sx) * 1);
+    ctx.fillStyle = col; ctx.fillRect(sx + 3, sy + 5 + b, 4, 1); ctx.fillRect(sx + 3, sy + 8 + b, 4, 1); ctx.fillRect(sx + 3, sy + 5 + b, 1, 4); ctx.fillRect(sx + 6, sy + 5 + b, 1, 4);
+    ctx.fillRect(sx + 7, sy + 7 + b, 6, 1); ctx.fillRect(sx + 10, sy + 8 + b, 1, 2); ctx.fillRect(sx + 12, sy + 8 + b, 1, 1);
+    ctx.fillStyle = '#fff'; if (((t * 2.2) | 0) % 2) ctx.fillRect(sx + 4, sy + 6 + b, 1, 1);
+  }
+  function sprLocket(sx, sy, t) {
+    var b = Math.round(Math.sin(t * 3) * 1);
+    ctx.fillStyle = '#7d8aa0'; ctx.fillRect(sx + 8, sy + 1 + b, 1, 4);
+    ctx.fillStyle = '#cfd6e2'; ctx.fillRect(sx + 5, sy + 5 + b, 6, 7); ctx.fillRect(sx + 6, sy + 4 + b, 4, 1); ctx.fillRect(sx + 6, sy + 12 + b, 4, 1);
+    ctx.fillStyle = '#8a95ac'; ctx.fillRect(sx + 7, sy + 7 + b, 2, 3); ctx.fillStyle = '#fff'; ctx.fillRect(sx + 6, sy + 6 + b, 1, 1);
+  }
+  function sprMusic(sx, sy) {
+    ctx.fillStyle = '#5b3a4a'; ctx.fillRect(sx + 3, sy + 7, 10, 6); ctx.fillStyle = '#7a4f63'; ctx.fillRect(sx + 3, sy + 5, 10, 2);
+    ctx.fillStyle = '#c9a24a'; ctx.fillRect(sx + 3, sy + 7, 10, 1); ctx.fillRect(sx + 13, sy + 9, 2, 1); ctx.fillStyle = '#d8d0e0'; ctx.fillRect(sx + 7, sy + 2, 2, 3);
+  }
+  function sprShoes(sx, sy, pairs) {
+    for (var i = 0; i < pairs; i++) {
+      var ox = sx + 2 + i * 7;
+      ctx.fillStyle = '#12121c'; ctx.fillRect(ox, sy + 11, 5, 3); ctx.fillStyle = '#2a2b3a'; ctx.fillRect(ox, sy + 9, 3, 3); ctx.fillStyle = '#c9d0dc'; ctx.fillRect(ox + 1, sy + 9, 1, 1);
+    }
+  }
+  function sprCandle(sx, sy, t, seed) {
+    var f = Math.round(Math.sin(t * 9 + seed) * 0.6);
+    ctx.fillStyle = '#d8d2c0'; ctx.fillRect(sx + 7, sy + 9, 2, 4); ctx.fillStyle = '#8a8470'; ctx.fillRect(sx + 6, sy + 13, 4, 1);
+    ctx.fillStyle = '#ffcf7a'; ctx.fillRect(sx + 7, sy + 7 + f, 2, 2); ctx.fillStyle = '#fff3c4'; ctx.fillRect(sx + 7, sy + 8 + f, 1, 1);
+  }
+  function sprLamp(sx, sy, t, seed) {
+    var on = Math.sin(t * 5 + seed) > -0.9 || reduce;
+    ctx.fillStyle = '#25252f'; ctx.fillRect(sx + 7, sy + 5, 2, 10); ctx.fillStyle = '#3a3a48'; ctx.fillRect(sx + 5, sy + 1, 6, 1); ctx.fillRect(sx + 5, sy + 5, 6, 1); ctx.fillRect(sx + 5, sy + 1, 1, 5); ctx.fillRect(sx + 10, sy + 1, 1, 5);
+    ctx.fillStyle = on ? '#ffd27a' : '#6a5a3a'; ctx.fillRect(sx + 6, sy + 2, 4, 3);
+  }
+  function sprBrazier(sx, sy, t, seed) {
+    var f = Math.round(Math.sin(t * 8 + seed) * 1);
+    ctx.fillStyle = '#2d3045'; ctx.fillRect(sx + 4, sy + 10, 8, 4); ctx.fillStyle = '#464a68'; ctx.fillRect(sx + 4, sy + 10, 8, 1); ctx.fillRect(sx + 7, sy + 14, 2, 2);
+    ctx.fillStyle = '#6fb5ff'; ctx.fillRect(sx + 6, sy + 6 + f, 4, 4); ctx.fillStyle = '#c4e4ff'; ctx.fillRect(sx + 7, sy + 7 + f, 2, 2); ctx.fillStyle = '#6fb5ff'; ctx.fillRect(sx + 7, sy + 4 + f, 2, 2);
+  }
+  function sprLantern(sx, sy, t) {
+    ctx.fillStyle = '#3a2b1a'; ctx.fillRect(sx + 5, sy + 8, 6, 1); ctx.fillRect(sx + 5, sy + 13, 6, 1); ctx.fillStyle = '#ffcf7a'; ctx.fillRect(sx + 6, sy + 9, 4, 4);
+    ctx.fillStyle = '#3a2b1a'; ctx.fillRect(sx + 7, sy + 6, 2, 2);
+  }
+  function sprPortrait(sx, sy) {
+    ctx.fillStyle = '#6a5230'; ctx.fillRect(sx + 3, sy + 3, 10, 10); ctx.fillStyle = '#1b1a24'; ctx.fillRect(sx + 4, sy + 4, 8, 8);
+    ctx.fillStyle = '#3a3550'; ctx.fillRect(sx + 5, sy + 5, 2, 6); ctx.fillStyle = '#4a4560'; ctx.fillRect(sx + 8, sy + 6, 2, 5);
+    ctx.fillStyle = '#6e6a80'; ctx.fillRect(sx + 10, sy + 8, 1, 3); ctx.fillStyle = '#c24a5c'; ctx.fillRect(sx + 10, sy + 7, 1, 1); ctx.fillRect(sx + 11, sy + 9, 1, 1);
+  }
+  function sprClock(sx, sy, t) {
+    ctx.fillStyle = '#4a3328'; ctx.fillRect(sx + 4, sy - 8, 8, 22); ctx.fillStyle = '#2f1f18'; ctx.fillRect(sx + 4, sy - 8, 1, 22);
+    ctx.fillStyle = '#cfd6e2'; ctx.fillRect(sx + 5, sy - 6, 6, 6); ctx.fillStyle = '#1b2132'; ctx.fillRect(sx + 8, sy - 5, 1, 3); ctx.fillRect(sx + 8, sy - 3, 2, 1);
+    var sw = Math.round(Math.sin(t * 3) * 2); ctx.fillStyle = '#c9a24a'; ctx.fillRect(sx + 7 + sw, sy + 6, 2, 3); ctx.fillStyle = '#7d6a3a'; ctx.fillRect(sx + 8, sy + 1, 1, 5);
+  }
+  function sprPlate(sx, sy) { ctx.fillStyle = '#cdd5e0'; ctx.fillRect(sx + 4, sy + 9, 8, 4); ctx.fillStyle = '#9aa3b4'; ctx.fillRect(sx + 5, sy + 10, 6, 2); }
+
+  function drawPlayer(sx, sy, dir, moving, t) {
+    var fr = moving ? ((t * 8) | 0) % 2 : 0, bob = moving && fr ? -1 : 0, x = sx - 8, y = sy - 13 + bob;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(sx - 5, sy + 1, 10, 2);
+    ctx.fillStyle = '#14161f'; ctx.fillRect(x + 5 + fr, y + 14 - bob, 2, 1); ctx.fillRect(x + 9 - fr, y + 14 - bob, 2, 1);
+    ctx.fillStyle = '#2c3659'; ctx.fillRect(x + 4, y + 8, 8, 6); ctx.fillStyle = '#41507e'; ctx.fillRect(x + 4, y + 8, 1, 6); ctx.fillStyle = '#1f2640'; ctx.fillRect(x + 11, y + 9, 1, 5);
+    ctx.fillStyle = '#364570'; ctx.fillRect(x + 4, y + 2, 8, 7); ctx.fillStyle = '#4a5c8c'; ctx.fillRect(x + 5, y + 1, 6, 1); ctx.fillRect(x + 4, y + 2, 1, 6);
+    ctx.fillStyle = '#9c3d4f'; ctx.fillRect(x + 5, y + 8, 6, 1);
+    if (dir === 'down') { ctx.fillStyle = '#e0bfa6'; ctx.fillRect(x + 5, y + 4, 6, 4); ctx.fillStyle = '#10121c'; ctx.fillRect(x + 6, y + 5, 1, 1); ctx.fillRect(x + 9, y + 5, 1, 1); }
+    else if (dir === 'left') { ctx.fillStyle = '#e0bfa6'; ctx.fillRect(x + 4, y + 4, 4, 4); ctx.fillStyle = '#10121c'; ctx.fillRect(x + 5, y + 5, 1, 1); }
+    else if (dir === 'right') { ctx.fillStyle = '#e0bfa6'; ctx.fillRect(x + 8, y + 4, 4, 4); ctx.fillStyle = '#10121c'; ctx.fillRect(x + 10, y + 5, 1, 1); }
+    else { ctx.fillStyle = '#2a355a'; ctx.fillRect(x + 7, y + 3, 2, 5); }
+    var lx = dir === 'left' ? x + 1 : (dir === 'right' ? x + 11 : x + 12), ly = y + 9 + (moving && fr ? 1 : 0);
+    ctx.fillStyle = '#3a2b1a'; ctx.fillRect(lx, ly - 1, 3, 1); ctx.fillRect(lx, ly + 4, 3, 1); ctx.fillStyle = '#ffd27a'; ctx.fillRect(lx, ly, 3, 4); ctx.fillStyle = '#fff3c4'; ctx.fillRect(lx + 1, ly + 1, 1, 2);
+  }
+
+  function drawShadeBody(sx, sy, t) {
+    var a = sh.alpha; if (a <= 0.01) return;
+    var j = reduce ? 0 : Math.sin(t * 21) * (S.danger > 0.2 ? 1.2 : 0.4);
+    ctx.globalAlpha = a * 0.95;
+    ctx.fillStyle = '#080612'; ctx.fillRect(Math.round(sx - 4 + j), Math.round(sy - 26), 8, 9);
+    for (var r = 0; r < 20; r++) {
+      var w = 5 + r * 0.35 + Math.sin(t * 4 + r * 0.6) * 1.2, yy = sy - 17 + r, xo = Math.sin(t * 3 + r * 0.3) * 1.5 + j;
+      ctx.fillRect(Math.round(sx - w + xo), Math.round(yy), Math.round(w * 2), 1);
+    }
+    ctx.fillStyle = '#080612'; ctx.fillRect(Math.round(sx - 12 + j), Math.round(sy - 16), 2, 16); ctx.fillRect(Math.round(sx + 10 + j), Math.round(sy - 16), 2, 16);
+    ctx.fillStyle = '#3b2a5c'; ctx.fillRect(Math.round(sx - 4 + j), Math.round(sy - 26), 8, 1); ctx.fillRect(Math.round(sx - 4 + j), Math.round(sy - 26), 1, 9);
+    ctx.globalAlpha = 1;
+  }
+  function drawShadeEyes(sx, sy, t) {
+    var a = sh.alpha; if (a <= 0.01) return;
+    var f = Math.sin(t * 17) > 0.96 ? 0 : 1, j = reduce ? 0 : Math.sin(t * 21) * (S.danger > 0.2 ? 1.2 : 0.4);
+    ctx.globalAlpha = a * f; ctx.fillStyle = '#e8f6ff';
+    ctx.fillRect(Math.round(sx - 3 + j), Math.round(sy - 24), 2, 3); ctx.fillRect(Math.round(sx + 1 + j), Math.round(sy - 24), 2, 3);
+    ctx.fillStyle = 'rgba(180,220,255,0.35)'; ctx.fillRect(Math.round(sx - 4 + j), Math.round(sy - 25), 4, 5); ctx.fillRect(Math.round(sx + j), Math.round(sy - 25), 4, 5);
+    ctx.globalAlpha = 1;
+  }
+
+  var vigC = null, redC = null;
+  function makeVig() {
+    vigC = document.createElement('canvas'); vigC.width = VW; vigC.height = VH; var g = vigC.getContext('2d');
+    var gr = g.createRadialGradient(VW / 2, VH / 2, 70, VW / 2, VH / 2, 220); gr.addColorStop(0, 'rgba(2,3,10,0)'); gr.addColorStop(1, 'rgba(2,3,10,0.72)'); g.fillStyle = gr; g.fillRect(0, 0, VW, VH);
+    redC = document.createElement('canvas'); redC.width = VW; redC.height = VH; var h = redC.getContext('2d');
+    var gr2 = h.createRadialGradient(VW / 2, VH / 2, 60, VW / 2, VH / 2, 200); gr2.addColorStop(0, 'rgba(120,0,24,0)'); gr2.addColorStop(1, 'rgba(150,0,30,0.85)'); h.fillStyle = gr2; h.fillRect(0, 0, VW, VH);
+  }
+
+  function ringLight(g, sx, sy, r, s, mode) {
+    var radii = [1, 0.85, 0.7, 0.55, 0.4, 0.25], al = [0.2, 0.3, 0.35, 0.4, 0.5, 0.6];
+    for (var i = 0; i < 6; i++) disc(g, sx, sy, r * radii[i], 'rgba(0,0,0,' + (al[i] * s) + ')');
+  }
+
+  function draw() {
+    var t = S.t, cx = camX, cy = camY, i;
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    ctx.fillStyle = '#05060e'; ctx.fillRect(0, 0, VW, VH);
+    var tx0 = Math.max(0, (cx / TS) | 0), ty0 = Math.max(0, (cy / TS) | 0), tx1 = Math.min(MW - 1, ((cx + VW) / TS) | 0), ty1 = Math.min(MH - 1, ((cy + VH) / TS) | 0), tx, ty;
+    for (ty = ty0; ty <= ty1; ty++) for (tx = tx0; tx <= tx1; tx++) drawTile(tx, ty, cx, cy);
+    // floor props
+    sprShoes(5 * TS - cx - 16, 12 * TS - cy, 2); sprShoes(4 * TS - cx - 16, 12 * TS - cy, 0);
+    for (i = 3; i <= 7; i++) sprShoes(i * TS - cx - 1, 12 * TS - cy, 2);
+    sprShoes(31 * TS - cx - 1, 20 * TS - cy - 1, 1);
+    sprPortrait(21 * TS - cx, 3 * TS - cy); sprClock(23 * TS - cx, 4 * TS - cy, t); sprPlate(25 * TS - cx, 7 * TS - cy); sprMusic(26 * TS - cx, 10 * TS - cy);
+    for (i = 0; i < decor.length; i++) {
+      var d = decor[i], dsx = d.x * TS - cx, dsy = d.y * TS - cy; if (dsx < -16 || dsx > VW || dsy < -16 || dsy > VH) continue;
+      if (d.t === 'candle') sprCandle(dsx, dsy, t, d.x + d.y); else if (d.t === 'lamp') sprLamp(dsx, dsy, t, d.x); else if (d.t === 'brazier') sprBrazier(dsx, dsy, t, d.x); else sprLantern(dsx, dsy, t);
+    }
+    for (i = 0; i < objs.length; i++) {
+      var o = objs[i]; if (o.taken) continue; var ox = o.x * TS - cx, oy = o.y * TS - cy;
+      if (o.type === 'page') sprPage(ox, oy, t); else if (o.type === 'brass') sprKey(ox, oy, '#d9a93f', t); else if (o.type === 'iron') sprKey(ox, oy, '#9fb3c8', t); else if (o.type === 'locket') sprLocket(ox, oy, t);
+    }
+    if (S.ending >= 1) { var gx = 7 * TS - cx, gy = 20 * TS - cy; sprLocket(gx, gy, t); }
+    // entities
+    var psx = Math.round(p.x - cx), psy = Math.round(p.y - cy);
+    if (sh.on) drawShadeBody(Math.round(sh.x - cx), Math.round(sh.y - cy), t);
+    drawPlayer(psx, psy, p.dir, p.moving, t);
+    // fog (lit by lantern because it sits under the dark layer)
+    if (!indoors((p.x / TS) | 0, (p.y / TS) | 0) || S.mode === 'title') {
+      ctx.fillStyle = 'rgba(170,195,230,0.05)';
+      for (i = 0; i < 12; i++) {
+        var fx = ((i * 131 + t * (reduce ? 0 : 5 + (i % 3) * 3)) % (MW * TS + 160)) - 80 - cx, fy = (i * 53) % (MH * TS) - cy, fw = 40 + (i % 4) * 14;
+        if (fx > VW + 60 || fx < -120 || fy < -20 || fy > VH + 20) continue;
+        for (var j = -5; j <= 5; j++) { var w = fw * Math.sqrt(1 - (j * j) / 36); ctx.fillRect(Math.round(fx - w), Math.round(fy + j * 2), Math.round(w * 2), 2); }
+      }
+    }
+    // darkness
+    dx.globalCompositeOperation = 'source-over'; dx.clearRect(0, 0, VW, VH);
+    dx.globalAlpha = amb; dx.fillStyle = 'rgb(5,7,18)'; dx.fillRect(0, 0, VW, VH); dx.globalAlpha = 1;
+    dx.globalCompositeOperation = 'destination-out';
+    var lsx = psx + (p.dir === 'left' ? -4 : (p.dir === 'right' ? 4 : 0)), lsy = psy - 6 + (p.dir === 'down' ? 3 : 0);
+    ringLight(dx, lsx, lsy, lanR, 1);
+    var L = [], k;
+    for (k = 0; k < lights.length; k++) {
+      var l = lights[k], lx = Math.round(l.x - cx), ly = Math.round(l.y - cy); if (lx < -l.r || lx > VW + l.r || ly < -l.r || ly > VH + l.r) continue;
+      var fl = l.win ? 1 : (1 + Math.sin(t * 9 + l.seed) * 0.04 + (reduce ? 0 : Math.random() * 0.02));
+      ringLight(dx, lx, ly, l.r * fl, l.s); L.push([lx, ly, l.r * fl, l.c, l.s]);
+    }
+    if (S.ending >= 1) { var ggx = Math.round(7 * TS + 8 - cx), ggy = Math.round(20 * TS + 8 - cy); ringLight(dx, ggx, ggy, 30, 0.9); L.push([ggx, ggy, 30, 'c', 0.9]); }
+    dx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(dk, 0, 0);
+    // warm / cold tints
+    ctx.globalCompositeOperation = 'lighter';
+    disc(ctx, lsx, lsy, lanR * 0.9, 'rgba(255,170,70,0.035)'); disc(ctx, lsx, lsy, lanR * 0.62, 'rgba(255,170,70,0.045)'); disc(ctx, lsx, lsy, lanR * 0.34, 'rgba(255,190,100,0.055)');
+    for (k = 0; k < L.length; k++) {
+      var q = L[k], col = q[3] === 'w' ? '255,170,70' : '90,140,255', a = 0.04 * q[4];
+      disc(ctx, q[0], q[1], q[2] * 0.85, 'rgba(' + col + ',' + a + ')'); disc(ctx, q[0], q[1], q[2] * 0.5, 'rgba(' + col + ',' + (a * 1.3) + ')');
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    if (sh.on) drawShadeEyes(Math.round(sh.x - cx), Math.round(sh.y - cy), t);
+    // flare ring
+    if (flareT > 0) { ctx.globalAlpha = clamp(flareT / 1.2, 0, 1) * 0.4; disc(ctx, lsx, lsy, lanR, 'rgba(255,230,170,0.25)'); ctx.globalAlpha = 1; }
+    if (!vigC) makeVig();
+    ctx.drawImage(vigC, 0, 0);
+    var dg = S.danger || 0;
+    if (dg > 0.02) { ctx.globalAlpha = clamp(dg * (0.6 + 0.4 * Math.sin(t * 8)), 0, 0.9); ctx.drawImage(redC, 0, 0); ctx.globalAlpha = 1; }
+    if (dg > 0.55 && !reduce && Math.random() < 0.12) {
+      for (i = 0; i < 3; i++) { var sy = (Math.random() * (VH - 14)) | 0; ctx.drawImage(cv, 0, sy, VW, 8, ((Math.random() * 8) | 0) - 4, sy, VW, 8); }
+    }
+    if (S.mode === 'caught') {
+      var ct = S.ct; ctx.fillStyle = ct < 0.12 ? 'rgba(255,255,255,' + (1 - ct / 0.12) + ')' : 'rgba(0,0,0,' + clamp((ct - 0.12) / 0.7, 0, 1) + ')'; ctx.fillRect(0, 0, VW, VH);
+    }
+  }
+
+  /* ================= hud / prompt ================= */
+  function objective() {
+    if (S.ending === 1) return 'Leave through the gate.';
+    if (S.locket) return 'Take the locket to Isla\u2019s grave, in the graveyard by the south fence.';
+    if (S.iron) return 'Open the cellar door in the library and find what is kept below.';
+    if (S.brass) return 'Unlock the library door in the hall and search the desk.';
+    return 'Search the manor. Something in the kitchen may open a door.';
+  }
+  var lastPrompt = '';
+  function hud() {
+    var pg = ''; for (var i = 0; i < 6; i++) pg += '<span class="pip' + (i < S.pages ? ' on' : '') + '"></span>';
+    var fl = flareCD > 0 ? clamp(1 - flareCD / 7, 0, 1) : 1;
+    var sig = pg + S.brass + S.iron + S.locket + objective() + Math.round(fl * 30);
+    if (sig !== hudSig) {
+      hudSig = sig; $('h-pages').innerHTML = pg;
+      $('h-brass').className = 'item' + (S.brass ? ' on' : ''); $('h-iron').className = 'item' + (S.iron ? ' on cold' : ''); $('h-locket').className = 'item' + (S.locket ? ' on cold' : '');
+      $('h-flare').style.transform = 'scaleX(' + fl + ')'; $('h-flare').style.opacity = fl < 1 ? 0.5 : 1; $('obj').textContent = objective();
+    }
+    var pr = '';
+    if (S.mode === 'play' && !dlg.active) { var o = nearest(); if (o) pr = o.name; }
+    if (pr !== lastPrompt) { lastPrompt = pr; var e = $('prompt'); e.hidden = !pr; if (pr) e.innerHTML = '<b>E</b>' + pr; }
+  }
+
+  /* ================= input / loop ================= */
+  var KMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
+  function flare() {
+    if (S.mode !== 'play' || dlg.active || flareCD > 0) return;
+    flareT = 1.2; flareCD = 7; A.flare();
+  }
+  window.addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    var c = e.code;
+    if (S.mode === 'title') { if (c === 'Enter' || c === 'Space') { e.preventDefault(); start(); } return; }
+    if (S.mode === 'end') return;
+    if ((c === 'Space' || c === 'Enter') && e.target.closest && e.target.closest('button')) return;
+    if (KMAP[c]) { e.preventDefault(); keys[KMAP[c]] = true; }
+    else if (c === 'KeyE' || c === 'Enter') { e.preventDefault(); interact(); }
+    else if (c === 'Space') { e.preventDefault(); if (dlg.active) dlgAdvance(); else flare(); }
+    else if (c === 'KeyF') { e.preventDefault(); flare(); }
+  });
+  window.addEventListener('keyup', function (e) { if (KMAP[e.code]) keys[KMAP[e.code]] = false; });
+  window.addEventListener('blur', function () { keys = {}; });
+  Array.prototype.forEach.call(document.querySelectorAll('.touch button'), function (b) {
+    var k = b.dataset.k;
+    function down(e) { e.preventDefault(); if (k === 'act') interact(); else if (k === 'flare') flare(); else keys[k] = true; }
+    function up(e) { e.preventDefault(); if (k !== 'act' && k !== 'flare') keys[k] = false; }
+    b.addEventListener('pointerdown', down); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
+  });
+
+  function start() {
+    A.init(); A.wind(false);
+    $('title').hidden = true; S.mode = 'play'; S.intro = true; cv.focus({ preventScroll: true });
+    say(['The letter was short, and addressed to no one in particular.', '\u201cCome to Hollowmere before the lamps go out. We have kept your place.\u201d \u2014 A. Wren', 'You came anyway. Behind you, the iron gate swings shut by itself, and the chain that wraps it is already cold.', 'Find out what happened here. Keep your lantern burning.'], { title: 'Hollowmere', after: function () { S.intro = false; S.quiet = 0; toast('E examine \u00b7 Space flare', 2600); } });
+  }
+  $('begin').addEventListener('click', start);
+  $('again').addEventListener('click', function () { $('end').hidden = true; $('title').hidden = true; newGame(); S.mode = 'play'; S.intro = false; hud(); });
+
+  var last = 0, acc = 0;
+  function loop(ts) {
+    var dt = Math.min(0.05, (ts - last) / 1000 || 0); last = ts;
+    if (S.mode === 'title') S.t += dt; else update(dt);
+    if (S.mode === 'title') { camX = clamp(Math.round(20 * TS - VW / 2), 0, MW * TS - VW); camY = clamp(Math.round(20 * TS - VH / 2), 0, MH * TS - VH); lanR = 58 + Math.sin(S.t * 13) * 1.5; }
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  newGame(); hud();
+  requestAnimationFrame(loop);
+})();
+</script>
+
+</body></html>
